@@ -34,6 +34,7 @@ INSTALLED_APPS = [
     'crispy_bootstrap5',
     'simple_history',
     'import_export',
+    'django_q',
     'apps.devices',
     'apps.spare_parts',
     'apps.budgets',
@@ -137,3 +138,18 @@ AUTH_USER_MODEL = 'users.User'
 
 LOGIN_REDIRECT_URL = '/'
 LOGOUT_REDIRECT_URL = '/login/'
+
+Q_CLUSTER = {
+    'name': 'device_management',
+    'workers': 4,
+    'recycle': 500,
+    'timeout': 60,
+    'compress': True,
+    'save_limit': 250,
+    'queue_limit': 500,
+    'cpu_affinity': 1,
+    'label': 'Django Q',
+    'orm': 'default',
+}
+
+SCHEDULE_TIME_ZONE = 'Asia/Shanghai'

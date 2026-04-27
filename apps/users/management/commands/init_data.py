@@ -24,8 +24,72 @@ class Command(BaseCommand):
         self.create_tool_categories()
         self.create_tools()
         self.create_notification_templates()
+        self.create_scheduled_tasks()
 
         self.stdout.write(self.style.SUCCESS('系统数据初始化完成！'))
+
+    def create_scheduled_tasks(self):
+        try:
+            from django_q.models import Schedule
+            from django.utils import timezone
+            
+            today = timezone.now()
+            
+            schedules_data = [
+                {
+                    'name': '维保到期提醒检查',
+                    'func': 'apps.notifications.tasks.check_maintenance_reminders',
+                    'schedule_type': Schedule.DAILY,
+                    'next_run': today.replace(hour=8, minute=0, second=0, microsecond=0),
+                    'repeats': -1,
+                },
+                {
+                    'name': '报修单待处理提醒检查',
+                    'func': 'apps.notifications.tasks.check_repair_pending_reminders',
+                    'schedule_type': Schedule.HOURLY,
+                    'next_run': today,
+                    'repeats': -1,
+                },
+                {
+                    'name': '备件库存预警检查',
+                    'func': 'apps.notifications.tasks.check_spare_part_low_stock_reminders',
+                    'schedule_type': Schedule.DAILY,
+                    'next_run': today.replace(hour=9, minute=0, second=0, microsecond=0),
+                    'repeats': -1,
+                },
+                {
+                    'name': '工具预约提醒检查',
+                    'func': 'apps.notifications.tasks.check_tool_reservation_reminders',
+                    'schedule_type': Schedule.HOURLY,
+                    'next_run': today,
+                    'repeats': -1,
+                },
+                {
+                    'name': '工具使用超时提醒检查',
+                    'func': 'apps.notifications.tasks.check_tool_usage_expired_reminders',
+                    'schedule_type': Schedule.HOURLY,
+                    'next_run': today,
+                    'repeats': -1,
+                },
+            ]
+            
+            for schedule_data in schedules_data:
+                schedule, created = Schedule.objects.get_or_create(
+                    name=schedule_data['name'],
+                    defaults={
+                        'func': schedule_data['func'],
+                        'schedule_type': schedule_data['schedule_type'],
+                        'next_run': schedule_data['next_run'],
+                        'repeats': schedule_data['repeats'],
+                    }
+                )
+                if created:
+                    self.stdout.write(f'  已创建定时任务: {schedule_data["name"]}')
+                    
+        except ImportError:
+            self.stdout.write(self.style.WARNING('  Django Q 未安装，跳过定时任务创建'))
+        except Exception as e:
+            self.stdout.write(self.style.WARNING(f'  创建定时任务失败: {str(e)}'))
 
     def create_superuser(self):
         admin_user, created = User.objects.get_or_create(
